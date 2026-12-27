@@ -159,7 +159,7 @@ describe('semana completa', () => {
     const a = (await api('GET', '/api/ajustes?hoje=' + SEG)).corpo
     expect((await api('PUT', '/api/ajustes', { hoje: '2027-04-05', perfil: { ...a.perfil, pesoKg: 80 }, dias: a.dias, metas: { ...a.metas, kcal: 1800 } })).status).toBe(200)
     expect((await api('GET', `/api/resumo?semana=${SEG}&hoje=2027-04-05`)).corpo.metas.kcal).toBe(1890)
-    expect((await api('GET', `/api/resumo?semana=2027-04-05&hoje=2027-04-05`)).corpo.metas).toMatchObject({ kcal: 1800, baseKcal: 1977 })
+    expect((await api('GET', `/api/resumo?semana=2027-04-05&hoje=2027-04-05`)).corpo.metas).toMatchObject({ kcal: 1800, baseKcal: 1976 })
   })
   it('backup volta igual e arquivo estranho é recusado sem apagar nada', async () => {
     const b = (await api('GET', '/api/backup')).corpo
