@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { litros } from '@shared/calculos'
 import { inicioSemana } from '@shared/datas'
+import { guarda } from './dados/ambiente'
 import { cliente, ler, SemRede, useSincronia } from './dados/api'
 import { DiaCtx, salvarAgua, useHoje, useResumo } from './dados/ganchos'
 import Ajustes from './telas/Ajustes'
@@ -27,10 +28,10 @@ export default function App() {
     queryFn: async () => {
       try {
         const r = await ler<{ configurado: boolean; logado: boolean }>('/acesso')
-        if (r.logado) localStorage.setItem('th.logado', '1'); else localStorage.removeItem('th.logado')
+        if (r.logado) guarda.por('th.logado', '1'); else guarda.tirar('th.logado')
         return r
       } catch (e) {
-        if (e instanceof SemRede && localStorage.getItem('th.logado')) return { configurado: true, logado: true }
+        if (e instanceof SemRede && guarda.ler('th.logado')) return { configurado: true, logado: true }
         throw e
       }
     },
@@ -38,7 +39,9 @@ export default function App() {
   const hoje = useHoje(), [dia, setDia] = useState(hoje), [ultimo, setUltimo] = useState(hoje)
   if (ultimo !== hoje) { setUltimo(hoje); if (dia === ultimo) setDia(hoje) } // virou o dia com o app aberto
   const ctx = useMemo(() => ({ dia, hoje, mudar: setDia }), [dia, hoje])
-  const { pathname } = useLocation()
+  const { pathname } = useLocation(), noTreino = pathname === '/academia' || pathname === '/casa', [vinhaDoTreino, setVinha] = useState(noTreino)
+  // abrir um treino muda o dia escolhido; ao sair, volta para hoje, senão a comida iria para o dia do treino
+  if (vinhaDoTreino !== noTreino) { setVinha(noTreino); if (!noTreino) setDia(hoje) }
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   if (!acesso.data) return (
@@ -46,7 +49,7 @@ export default function App() {
       {acesso.error && <><p className="mt-5 font-semibold">O TrackHealth não respondeu.</p><p className="mt-1 text-suave">Confira a internet e se o servidor está ligado.</p><button className="mt-4 rounded-full bg-lilas px-6 py-3 font-semibold text-white" onClick={() => acesso.refetch()}>Tentar de novo</button></>}
     </div></div>
   )
-  if (!acesso.data.logado) return <><Entrar novo={!acesso.data.configurado} entrou={() => { cliente.setQueryData(['acesso'], { configurado: true, logado: true }); localStorage.setItem('th.logado', '1') }} /><Avisos /></>
+  if (!acesso.data.logado) return <><Entrar novo={!acesso.data.configurado} entrou={() => { cliente.setQueryData(['acesso'], { configurado: true, logado: true }); guarda.por('th.logado', '1') }} /><Avisos /></>
   return (
     <DiaCtx value={ctx}>
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:m-3 focus:rounded-full focus:bg-white focus:px-4 focus:py-2">Ir para o conteúdo</a>

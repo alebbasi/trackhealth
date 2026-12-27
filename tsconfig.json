@@ -7,5 +7,5 @@
     "resolveJsonModule": true, "types": ["node", "vite/client", "vite-plugin-pwa/react"],
     "paths": { "@shared/*": ["./shared/*"] }
   },
-  "include": ["src", "server", "shared", "tests", "vite.config.ts"]
+  "include": ["src", "server", "shared", "tests", "web", "vite.config.ts", "vite.claude.config.ts"]
 }

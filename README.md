@@ -32,6 +32,10 @@ O celular precisa de um endereço na internet com HTTPS.
 
 O banco fica no Turso porque o disco do plano gratuito do Render é apagado a cada reinício. Confira os limites atuais dos planos gratuitos nos dois sites. Para levar dados do computador: **Ajustes > Baixar backup** e, no endereço novo, **Restaurar backup**.
 
+## Versão que roda no Claude
+
+`npm run build:claude` gera em `dist-claude/` uma página que executa a API de `server/` no próprio navegador e guarda os registros no espaço privado da conta do Claude. O código dela fica em `web/`. Não busca produtos de marca.
+
 ## Como os números são calculados
 
 | Número | Regra |

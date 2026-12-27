@@ -1,6 +1,9 @@
 import { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { avisar } from '../ui/avisos'
+import { guarda } from './ambiente'
+
+export const rede = { fetch: (u: string, o?: RequestInit): Promise<Response> => fetch(u, o) }
 
 export const cliente = new QueryClient({
   defaultOptions: { queries: { staleTime: 0, gcTime: 7 * 86_400_000, networkMode: 'always', retry: (n, e) => n < 2 && e instanceof SemRede } },
@@ -11,7 +14,7 @@ export class ErroApi extends Error { constructor(public status: number, m: strin
 async function pedir<T>(metodo: string, url: string, corpo?: unknown, signal?: AbortSignal): Promise<T> {
   let r: Response
   try {
-    r = await fetch('/api' + url, { method: metodo, signal, credentials: 'same-origin', ...(corpo === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }) })
+    r = await rede.fetch('/api' + url, { method: metodo, signal, credentials: 'same-origin', ...(corpo === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }) })
   } catch (e) { if (signal?.aborted) throw e; throw new SemRede() }
   const j = await r.json().catch(() => null)
   if (r.ok && j !== null) return j as T
@@ -23,12 +26,12 @@ async function pedir<T>(metodo: string, url: string, corpo?: unknown, signal?: A
 /* ---------- fila offline: toda gravação do dia a dia passa por aqui e é repetível sem duplicar ---------- */
 interface Item { id: string; chave?: string; metodo: string; url: string; corpo?: unknown }
 const CHAVE = 'th.fila'
-let fila: Item[] = (() => { try { return JSON.parse(localStorage.getItem(CHAVE) ?? '[]') } catch { return [] } })()
+let fila: Item[] = (() => { try { return JSON.parse(guarda.ler(CHAVE) ?? '[]') } catch { return [] } })()
 let enviando: string | null = null, corrente: Promise<void> | null = null, espera: ReturnType<typeof setTimeout> | undefined
 let estado = { pendentes: fila.length, semRede: false }
 const ouvintes = new Set<() => void>()
 const publicar = (semRede = estado.semRede) => {
-  localStorage.setItem(CHAVE, JSON.stringify(fila))
+  guarda.por(CHAVE, JSON.stringify(fila))
   estado = { pendentes: fila.length, semRede }
   ouvintes.forEach(f => f())
 }
@@ -75,7 +78,7 @@ export async function agir<T = { ok: true }>(metodo: string, url: string, corpo?
   if (!url.startsWith('/acesso')) void cliente.invalidateQueries({ predicate: q => q.queryKey[0] !== 'acesso' })
   return r
 }
-export function esquecerTudo() { fila = []; publicar(false); cliente.clear(); localStorage.removeItem('th.cache'); localStorage.removeItem('th.logado') }
+export function esquecerTudo() { fila = []; publicar(false); cliente.clear(); guarda.tirar('th.cache'); guarda.tirar('th.logado') }
 window.addEventListener('online', () => void descarregar())
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fila.length) void descarregar() })
 setInterval(() => { if (fila.length) void descarregar() }, 20_000)

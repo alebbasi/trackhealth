@@ -4,6 +4,7 @@ import { fmt, gastoBase } from '@shared/calculos'
 import { DIAS } from '@shared/datas'
 import { METAS_PLANO, TREINOS } from '@shared/plano'
 import type { Metas, Perfil, Treino } from '@shared/tipos'
+import { NO_CLAUDE } from '../dados/ambiente'
 import { agir, esquecerTudo, ler, useSincronia } from '../dados/api'
 import { useAjustes, useDia, type Ajustes as Dados } from '../dados/ganchos'
 import { avisar } from '../ui/avisos'
@@ -25,6 +26,14 @@ function Formulario({ d, hoje }: { d: Dados; hoje: string }) {
     try { await agir('PUT', '/ajustes', { hoje, perfil: p, dias, metas: { ...m, volumeKg: m.volumeKg || null } }); avisar('Ajustes salvos') } catch (e) { setErro((e as Error).message) }
   }
   async function baixar() {
+    if (NO_CLAUDE) {
+      try {
+        const d = await (window as any).claude?.use('downloads')
+        if (!d) return avisar('Baixar arquivos não está disponível aqui.', { erro: true })
+        await d.save({ filename: `trackhealth-${hoje}.json`, data: JSON.stringify(await ler('/backup')) })
+      } catch (e) { if ((e as { code?: string }).code !== 'declined') avisar('O backup não foi baixado. Tente de novo.', { erro: true }) }
+      return
+    }
     try { const b = await ler('/backup'), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' })); a.download = `trackhealth-${hoje}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) } catch (e) { avisar((e as Error).message, { erro: true }) }
   }
   return (
@@ -39,7 +48,7 @@ function Formulario({ d, hoje }: { d: Dados; hoje: string }) {
         <Campo rotulo="Idade"><Numero className="campo" casas={0} max={110} valor={p.idade} mudar={v => setP({ ...p, idade: v })} /></Campo><Campo rotulo="Altura (cm)"><Numero className="campo" casas={0} max={230} valor={p.alturaCm} mudar={v => setP({ ...p, alturaCm: v })} /></Campo><Campo rotulo="Peso (kg)"><Numero className="campo" max={350} valor={p.pesoKg} mudar={v => setP({ ...p, pesoKg: v })} /></Campo>
         <Selecao className="col-span-2" rotulo="Seu dia fora do treino" value={p.fator} onChange={e => setP({ ...p, fator: +e.target.value })}>{FATORES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</Selecao></div>
         <p className="mt-4 rounded-2xl bg-lilas-fundo p-4 text-sm">Gasto estimado sem treino: <b>{fmt(base)} kcal por dia</b>. Fórmula de Mifflin-St Jeor. É uma estimativa e não substitui avaliação de nutricionista.</p></Cartao>
-      <Cartao titulo="Seus dados" apoio="Baixe uma cópia de vez em quando"><div className="flex flex-wrap gap-2"><Botao tom="claro" pequeno onClick={baixar}><Download size={16} />Baixar backup</Botao><Botao tom="linha" pequeno onClick={() => entrada.current?.click()}><Upload size={16} />Restaurar backup</Botao><Botao tom="linha" pequeno onClick={() => setSair(true)}><LogOut size={16} />Sair</Botao></div>
+      <Cartao titulo="Seus dados" apoio="Baixe uma cópia de vez em quando"><div className="flex flex-wrap gap-2"><Botao tom="claro" pequeno onClick={baixar}><Download size={16} />Baixar backup</Botao><Botao tom="linha" pequeno onClick={() => entrada.current?.click()}><Upload size={16} />Restaurar backup</Botao>{!NO_CLAUDE && <Botao tom="linha" pequeno onClick={() => setSair(true)}><LogOut size={16} />Sair</Botao>}</div>
         <input ref={entrada} type="file" accept="application/json,.json" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { setArq(JSON.parse(await f.text())) } catch { avisar('Este arquivo não é um backup do TrackHealth.', { erro: true }) } }} /></Cartao>
       <div className="lg:col-span-2">{erro && <p role="alert" className="mb-3 rounded-xl bg-alerta-fundo px-4 py-3 font-medium text-alerta">{erro}</p>}<Botao className="w-full sm:w-auto" onClick={salvar}>Salvar ajustes</Botao></div>
       {arq !== null && <Folha titulo="Restaurar backup?" fechar={() => setArq(null)} rodape={<div className="flex gap-2"><Botao tom="linha" onClick={() => setArq(null)}>Cancelar</Botao><Botao className="flex-1" onClick={async () => { try { await agir('POST', '/backup', arq); avisar('Backup restaurado') } catch (e) { avisar((e as Error).message, { erro: true }) } setArq(null) }}>Restaurar e substituir</Botao></div>}><p>Tudo o que está no app será substituído pelo conteúdo do arquivo. Baixe um backup atual antes se quiser guardar os dados de agora.</p></Folha>}

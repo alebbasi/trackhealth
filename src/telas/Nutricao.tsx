@@ -5,6 +5,7 @@ import { escalar, fmt, NOMES, somarMacros } from '@shared/calculos'
 import { curta, somar } from '@shared/datas'
 import { PLANO_ALIMENTAR, REFEICOES, TROCAS_PLANO } from '@shared/plano'
 import type { Alimento, Consumo, Macros, Refeicao } from '@shared/tipos'
+import { NO_CLAUDE } from '../dados/ambiente'
 import { agir, cliente, ler } from '../dados/api'
 import { adicionarConsumo, editarConsumo, removerConsumo, useConsumo, useDia, useRecentes, useResumo, type DadosConsumo } from '../dados/ganchos'
 import { avisar } from '../ui/avisos'
@@ -98,7 +99,7 @@ function BuscaAlimento({ refeicao, data, total, metaKcal, fechar }: { refeicao: 
         {q.error && !q.data ? <p className="py-6 text-suave">{q.error.message}</p> : <ul className="grid gap-2">{itens.map(a => linha(a))}</ul>}
         {q.isSuccess && !itens.length && <p className="py-4 font-semibold">Nada encontrado para “{termo}”.</p>}
         {marcas && <div className="mt-6"><h3 className="mb-2 font-bold">Produtos de marca</h3>{m.isPending ? <p className="text-suave">Buscando no Open Food Facts…</p> : m.error ? <p className="text-suave">{m.error.message}</p> : m.data.itens.length ? <ul className="grid gap-2">{m.data.itens.map(a => linha(a))}</ul> : <p className="text-suave">Nenhum produto de marca com esse nome.</p>}</div>}
-        {q.isSuccess && termo.length > 1 && <div className="mt-6 rounded-2xl bg-lilas-fundo p-4"><p className="mb-3 font-semibold">Não era isso?</p><div className="flex flex-wrap gap-2">{!marcas && <Botao pequeno tom="branco" onClick={() => setMarcas(true)}><Store size={16} />Buscar produtos de marca</Botao>}<Botao pequeno tom="branco" onClick={() => setForm({ nome: /^\d+$/.test(termo) ? '' : texto.trim() })}><Pencil size={15} />Cadastrar alimento</Botao></div></div>}
+        {q.isSuccess && termo.length > 1 && <div className="mt-6 rounded-2xl bg-lilas-fundo p-4"><p className="mb-3 font-semibold">Não era isso?</p><div className="flex flex-wrap gap-2">{!marcas && !NO_CLAUDE && <Botao pequeno tom="branco" onClick={() => setMarcas(true)}><Store size={16} />Buscar produtos de marca</Botao>}<Botao pequeno tom="branco" onClick={() => setForm({ nome: /^\d+$/.test(termo) ? '' : texto.trim() })}><Pencil size={15} />Cadastrar alimento</Botao></div></div>}
       </>}
     </Folha>
   )
