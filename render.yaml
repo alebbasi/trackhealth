@@ -1,0 +1,16 @@
+# Publicação no Render: New > Blueprint e escolha este repositório.
+services:
+  - type: web
+    name: trackhealth
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/saude
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }
+      - { key: APP_PASSWORD, sync: false }
+      - { key: PERFIL_INICIAL, sync: false }
+      - { key: TURSO_DATABASE_URL, sync: false }
+      - { key: TURSO_AUTH_TOKEN, sync: false }
