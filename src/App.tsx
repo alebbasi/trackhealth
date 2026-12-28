@@ -112,7 +112,7 @@ function Registrar({ fechar }: { fechar: () => void }) {
   const linhas = [
     { Ic: Droplets, nome: 'Beber 500 ml de água', apoio: ml === undefined ? 'Abra o Início com internet uma vez para usar aqui' : `Hoje: ${litros(ml)}`, inativo: ml === undefined || ml >= 6000, f: () => { salvarAgua(hoje, ml! + 500); avisar(`Água: ${litros(ml! + 500)} hoje`) } },
     { Ic: Utensils, nome: 'Registrar refeição', apoio: 'Buscar alimento ou usar o plano', f: () => ir('/nutricao') },
-    { Ic: Dumbbell, nome: 'Treinar na academia', apoio: 'Treinos A, B e C', f: () => ir('/academia') },
+    { Ic: Dumbbell, nome: 'Treinar na academia', apoio: 'Treinos A, B, C e D', f: () => ir('/academia') },
     { Ic: House, nome: 'Treinar em casa', apoio: 'Mochila, garrafas e cadeira', f: () => ir('/casa') },
     { Ic: Bike, nome: 'Registrar cardio', apoio: 'Atividade, tempo e intensidade', f: () => ir('/cardio') },
   ]

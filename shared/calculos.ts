@@ -1,3 +1,4 @@
+import { SECUNDARIOS } from './plano.ts'
 import type { Intensidade, Macros, Perfil, Registro, Serie, TipoExercicio, VolumeMusculo } from './tipos.ts'
 
 /* ---------- treino ---------- */
@@ -21,6 +22,18 @@ export function volumePorMusculo(registros: Registro[]): VolumeMusculo[] {
   }
   return [...m.values()].sort((a, b) => b.kg - a.kg || b.reps - a.reps || b.segundos - a.segundos)
 }
+
+/** Séries por músculo: 1 no principal, meia em cada secundário. */
+export function seriesPorMusculo(l: { id: string; musculo: string; series: number }[]) {
+  const m = new Map<string, number>(), somar = (k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n)
+  for (const e of l) {
+    somar(e.musculo, e.series)
+    for (const s of SECUNDARIOS[e.id] ?? []) if (s !== e.musculo) somar(s, e.series / 2)
+  }
+  return m
+}
+/** Séries previstas de um exercício: 2 nas semanas 1 e 2, depois as da ficha. */
+export const seriesPrevistas = (e: { series: number }, inicio: boolean) => (inicio ? Math.min(2, e.series) : e.series)
 
 /* ---------- energia ---------- */
 /** Mifflin-St Jeor, fórmula feminina. */

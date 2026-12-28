@@ -43,7 +43,8 @@ O banco fica no Turso porque o disco do plano gratuito do Render é apagado a ca
 | Volume | séries × repetições × kg, no músculo principal. "Por lado" conta os dois lados; com um peso em cada mão, digita-se o de um. Só conta exercício marcado como feito |
 | Peso do corpo e pranchas | aparecem em repetições e segundos, sem virar kg |
 | Meta de volume | 2 semanas de referência, depois média das últimas 4 semanas com treino + 5% (ou valor fixo em Ajustes) |
-| Séries sugeridas | 2 nas duas primeiras semanas, depois 3 |
+| Séries sugeridas | 2 nas duas primeiras semanas, depois as da ficha ABCD (3 ou 4), editáveis por exercício |
+| Séries por músculo | 1 no músculo principal, meia em cada secundário. O previsto vem dos treinos da academia |
 | Calorias gastas | Mifflin-St Jeor (fórmula feminina) × rotina + treino (3,5 MET por 40 min, proporcional aos exercícios feitos) + cardio (MET − 1). Estimativa |
 | Média consumida | só dias com comida registrada |
 | Dias treinados | academia, casa ou cardio; no máximo 1 por dia |

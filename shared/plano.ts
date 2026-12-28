@@ -1,68 +1,88 @@
 import type { Exercicio, Local, Metas, Refeicao, Treino, TipoExercicio } from './tipos.ts'
 
-export const MUSCULOS = ['Costas', 'Peito', 'Ombros', 'Bíceps', 'Tríceps', 'Abdômen', 'Posterior de coxa', 'Lombar', 'Panturrilhas', 'Glúteos', 'Quadríceps', 'Adutores', 'Corpo todo']
+export const MUSCULOS = ['Costas', 'Peito', 'Ombros', 'Bíceps', 'Tríceps', 'Abdômen', 'Posterior de coxa', 'Lombar', 'Panturrilhas', 'Glúteos', 'Quadríceps', 'Adutores', 'Abdutores', 'Corpo todo']
 export const TREINOS: Record<Treino, string> = {
-  A: 'Superiores e abdômen', B: 'Posteriores e panturrilhas', C: 'Glúteos e um pouco de quadríceps',
+  A: 'Costas e bíceps', B: 'Quadríceps', C: 'Peito, ombros e tríceps', D: 'Posteriores e glúteos',
 }
+export const LETRAS = Object.keys(TREINOS) as Treino[]
 export const REFEICOES: { id: Refeicao; nome: string; kcal: number }[] = [
   { id: 'cafe', nome: 'Café da manhã', kcal: 440 }, { id: 'almoco', nome: 'Almoço', kcal: 530 },
   { id: 'lanche', nome: 'Lanche', kcal: 440 }, { id: 'jantar', nome: 'Jantar', kcal: 480 },
   { id: 'extra', nome: 'Outros', kcal: 0 },
 ]
 export const METAS_PLANO: Metas = {
-  kcal: 1890, p: 144, c: 202, g: 57, f: 30, aguaMl: 3500, diasAno: 180, pesoKg: 70, baseKcal: 1846, volumeKg: null, cardioMin: 60,
+  kcal: 1890, p: 144, c: 202, g: 57, f: 30, aguaMl: 3500, diasAno: 180, pesoKg: 70, baseKcal: 1846, volumeKg: null, cardioMin: 80,
 }
 /** Valores de exemplo. Os reais vêm de PERFIL_INICIAL ou da tela Ajustes e ficam só no banco. */
 export const PERFIL_PLANO = { nome: '', idade: 30, alturaCm: 165, pesoKg: 70, fator: 1.3 }
-export const DIAS_PADRAO: Record<Treino, number> = { A: 0, B: 2, C: 4 }
+export const DIAS_PADRAO: Record<Treino, number> = { A: 0, B: 1, C: 3, D: 4 }
 
-type L = [string, string, TipoExercicio, number, number, ('lado' | 'halteres')?, string?]
+/** Ficha ABCD. As séries valem a partir da semana 3; nas duas primeiras são 2. */
+type L = [id: string, nome: string, musculo: string, tipo: TipoExercicio, series: number, repsMin: number, repsMax: number, extra?: 'lado' | 'halteres' | '', comoFazer?: string]
 const monta = (local: Local, treino: Treino, linhas: L[]): Exercicio[] =>
-  linhas.map(([nome, musculo, tipo, repsMin, repsMax, extra, comoFazer = ''], i) => ({
-    id: `${local}-${treino}-${i + 1}`, local, treino, nome, musculo, tipo, repsMin, repsMax,
+  linhas.map(([id, nome, musculo, tipo, series, repsMin, repsMax, extra, comoFazer = ''], i) => ({
+    id, local, treino, nome, musculo, tipo, series, repsMin, repsMax,
     porLado: extra === 'lado', halteres: extra === 'halteres', comoFazer, ordem: i,
   }))
 
+// Quem já estava na ficha ABC mantém o id antigo (mesmo que a letra tenha mudado), para o app lembrar a última carga.
 export const EXERCICIOS: Exercicio[] = [
   ...monta('academia', 'A', [
-    ['Puxada frontal', 'Costas', 'carga', 10, 12], ['Supino na máquina', 'Peito', 'carga', 10, 12],
-    ['Remada baixa', 'Costas', 'carga', 10, 12], ['Desenvolvimento com halteres', 'Ombros', 'carga', 10, 12, 'halteres'],
-    ['Rosca direta', 'Bíceps', 'carga', 12, 12], ['Tríceps na polia', 'Tríceps', 'carga', 12, 12],
-    ['Dead bug', 'Abdômen', 'corporal', 8, 8, 'lado', 'Deitada de costas, estender braço e perna opostos.'],
+    ['academia-A-1', 'Puxada frontal', 'Costas', 'carga', 4, 10, 12], ['academia-A-3', 'Remada baixa', 'Costas', 'carga', 4, 10, 12],
+    ['abcd-remada-unilateral', 'Remada unilateral com halter', 'Costas', 'carga', 3, 10, 12, 'lado'],
+    ['academia-A-5', 'Rosca direta', 'Bíceps', 'carga', 3, 12, 12], ['abcd-rosca-martelo', 'Rosca martelo', 'Bíceps', 'carga', 3, 12, 12, 'halteres'],
   ]),
   ...monta('academia', 'B', [
-    ['Mesa flexora', 'Posterior de coxa', 'carga', 10, 12], ['Stiff com halteres', 'Posterior de coxa', 'carga', 10, 12, 'halteres'],
-    ['Cadeira flexora', 'Posterior de coxa', 'carga', 12, 12], ['Extensão lombar 45°', 'Lombar', 'corporal', 10, 12],
-    ['Panturrilha em pé', 'Panturrilhas', 'carga', 15, 15], ['Prancha com joelhos apoiados', 'Abdômen', 'tempo', 20, 30],
+    ['abcd-agachamento-smith', 'Agachamento no Smith', 'Quadríceps', 'carga', 4, 10, 12], ['abcd-leg-press', 'Leg press 45°', 'Quadríceps', 'carga', 4, 10, 12],
+    ['abcd-cadeira-extensora', 'Cadeira extensora', 'Quadríceps', 'carga', 3, 12, 12], ['academia-C-3', 'Cadeira abdutora', 'Abdutores', 'carga', 3, 15, 15],
+    ['academia-B-5', 'Panturrilha em pé', 'Panturrilhas', 'carga', 3, 15, 15],
   ]),
   ...monta('academia', 'C', [
-    ['Elevação pélvica', 'Glúteos', 'carga', 10, 12], ['Leg press, pés altos', 'Glúteos', 'carga', 12, 12],
-    ['Cadeira abdutora', 'Glúteos', 'carga', 15, 15], ['Glúteo na polia', 'Glúteos', 'carga', 12, 12, 'lado'],
-    ['Agachamento no banco com halter', 'Quadríceps', 'carga', 10, 12],
+    ['academia-A-2', 'Supino na máquina', 'Peito', 'carga', 4, 10, 12], ['abcd-peck-deck', 'Peck deck (voador)', 'Peito', 'carga', 3, 12, 12],
+    ['academia-A-4', 'Desenvolvimento com halteres', 'Ombros', 'carga', 3, 10, 12, 'halteres'], ['abcd-elevacao-lateral', 'Elevação lateral', 'Ombros', 'carga', 4, 12, 12, 'halteres'],
+    ['academia-A-6', 'Tríceps na polia', 'Tríceps', 'carga', 3, 12, 12], ['abcd-triceps-frances', 'Tríceps francês com halter', 'Tríceps', 'carga', 3, 12, 12],
+  ]),
+  ...monta('academia', 'D', [
+    ['academia-B-2', 'Stiff com halteres', 'Posterior de coxa', 'carga', 4, 10, 12, 'halteres'], ['academia-B-3', 'Cadeira flexora', 'Posterior de coxa', 'carga', 4, 10, 12],
+    ['academia-C-1', 'Elevação pélvica', 'Glúteos', 'carga', 4, 10, 12], ['abcd-sumo-halter', 'Agachamento sumô com halter', 'Glúteos', 'carga', 3, 10, 12],
+    ['abcd-panturrilha-d', 'Panturrilha em pé', 'Panturrilhas', 'carga', 3, 15, 15],
   ]),
   ...monta('casa', 'A', [
-    ['Flexão na parede', 'Peito', 'corporal', 10, 15, undefined, 'Mãos na parede na altura do peito, pés um passo atrás. Dobre os cotovelos até chegar perto da parede e empurre.'],
-    ['Remada com mochila', 'Costas', 'carga', 12, 12, undefined, 'Joelhos um pouco dobrados, tronco inclinado, costas retas. Segure a mochila e puxe até a barriga.'],
-    ['Empurrar garrafas para cima', 'Ombros', 'carga', 12, 15, 'halteres', 'Sentada na cadeira, garrafas na altura dos ombros. Estique os braços para cima e desça devagar.'],
-    ['Rosca com garrafas', 'Bíceps', 'carga', 12, 15, 'halteres', 'Em pé, cotovelos junto ao corpo. Dobre os braços levando as garrafas até os ombros.'],
-    ['Tríceps com garrafa', 'Tríceps', 'carga', 12, 12, undefined, 'Sentada, segure uma garrafa com as duas mãos acima da cabeça. Dobre os cotovelos para trás e estique.'],
-    ['Prancha na parede', 'Abdômen', 'tempo', 20, 30, undefined, 'Antebraços na parede, pés afastados dela, corpo reto. Contraia a barriga e segure.'],
+    ['casa-A-2', 'Remada com mochila', 'Costas', 'carga', 3, 12, 15, '', 'Tronco inclinado, costas retas, joelhos um pouco dobrados. Puxe a mochila até a barriga.'],
+    ['abcd-casa-remada-braco', 'Remada com um braço', 'Costas', 'carga', 3, 12, 12, 'lado', 'Uma mão apoiada na cadeira, a outra puxa a mochila até a cintura.'],
+    ['casa-A-4', 'Rosca com garrafas', 'Bíceps', 'carga', 3, 12, 15, 'halteres', 'Cotovelos junto ao corpo, palmas para cima. Leve as garrafas até os ombros.'],
+    ['abcd-casa-rosca-martelo', 'Rosca martelo', 'Bíceps', 'carga', 3, 12, 15, 'halteres', 'Igual à rosca, mas com as palmas viradas uma para a outra.'],
   ]),
   ...monta('casa', 'B', [
-    ['Stiff com mochila', 'Posterior de coxa', 'carga', 12, 15, undefined, 'Em pé, mochila nas mãos. Leve o quadril para trás, costas retas, até sentir a parte de trás da coxa. Volte.'],
-    ['Ponte com pés afastados', 'Posterior de coxa', 'corporal', 12, 15, undefined, 'Deitada de costas, calcanhares um pouco longe do quadril. Suba o quadril e desça devagar.'],
-    ['Dobrar o joelho em pé', 'Posterior de coxa', 'corporal', 15, 15, 'lado', 'Apoiada na cadeira, leve o calcanhar em direção ao bumbum e desça devagar.'],
-    ['Panturrilha em pé', 'Panturrilhas', 'corporal', 15, 20, undefined, 'Apoiada na parede, fique na ponta dos pés e desça devagar.'],
-    ['Prancha com joelhos', 'Abdômen', 'tempo', 20, 30, undefined, 'Antebraços e joelhos no chão, corpo reto dos ombros aos joelhos. Segure.'],
+    ['abcd-casa-agachamento', 'Agachamento com mochila', 'Quadríceps', 'carga', 3, 12, 15, '', 'Mochila no peito. Bumbum para trás, desça até onde for confortável e suba.'],
+    ['casa-C-1', 'Sentar e levantar', 'Quadríceps', 'corporal', 3, 12, 15, '', 'Sente na cadeira e levante sem usar as mãos.'],
+    ['casa-C-2', 'Elevação pélvica', 'Glúteos', 'carga', 3, 12, 15, '', 'Deitada, joelhos dobrados, mochila no quadril. Suba e aperte o bumbum.'],
+    ['casa-C-3', 'Perna para o lado', 'Abdutores', 'corporal', 3, 15, 15, 'lado', 'Deitada de lado, suba a perna esticada e desça devagar.'],
   ]),
   ...monta('casa', 'C', [
-    ['Sentar e levantar', 'Quadríceps', 'carga', 12, 15, undefined, 'Sente na cadeira e levante sem usar as mãos, abraçando a mochila.'],
-    ['Elevação pélvica', 'Glúteos', 'carga', 12, 15, undefined, 'Deitada de costas, joelhos dobrados, mochila no quadril. Suba o quadril, aperte o bumbum e desça.'],
-    ['Perna para o lado', 'Glúteos', 'corporal', 15, 15, 'lado', 'Deitada de lado, perna de cima esticada. Suba e desça devagar.'],
-    ['Perna para trás', 'Glúteos', 'corporal', 15, 15, 'lado', 'Em pé, apoiada na cadeira. Leve a perna esticada para trás sem arquear a lombar.'],
-    ['Passo para o lado', 'Glúteos', 'corporal', 10, 10, 'lado', 'Joelhos um pouco dobrados, dê passos laterais devagar, ida e volta.'],
+    ['casa-A-1', 'Flexão na parede', 'Peito', 'corporal', 3, 10, 15, '', 'Mãos na parede, pés um passo atrás. Dobre os cotovelos e empurre.'],
+    ['casa-A-3', 'Empurrar garrafas para cima', 'Ombros', 'carga', 3, 12, 15, 'halteres', 'Sentada, garrafas nos ombros. Estique os braços para cima e desça.'],
+    ['abcd-casa-elevacao-lateral', 'Elevar os braços de lado', 'Ombros', 'carga', 3, 12, 12, 'halteres', 'Em pé, suba as garrafas pelos lados até a altura dos ombros.'],
+    ['casa-A-5', 'Tríceps com garrafa', 'Tríceps', 'carga', 3, 12, 12, '', 'Segure uma garrafa com as duas mãos acima da cabeça. Dobre os cotovelos e estique.'],
+  ]),
+  ...monta('casa', 'D', [
+    ['abcd-casa-sumo', 'Agachamento sumô', 'Glúteos', 'carga', 3, 12, 15, '', 'Pés bem afastados, pontas para fora, mochila nas mãos. Desça e suba.'],
+    ['casa-B-1', 'Stiff com mochila', 'Posterior de coxa', 'carga', 3, 12, 15, '', 'Leve o quadril para trás, costas retas, até sentir a parte de trás da coxa. Volte.'],
+    ['casa-B-2', 'Ponte com pés afastados', 'Posterior de coxa', 'corporal', 3, 12, 15, '', 'Deitada, calcanhares um pouco longe do quadril. Suba o quadril e desça.'],
+    ['casa-B-4', 'Panturrilha em pé', 'Panturrilhas', 'corporal', 3, 15, 20, '', 'Apoiada na parede, suba na ponta dos pés e desça devagar.'],
   ]),
 ]
+/** Exercícios da ficha ABC que saíram na ABCD. */
+export const EXERCICIOS_ABC_FORA = ['academia-A-7', 'academia-B-1', 'academia-B-4', 'academia-B-6', 'academia-C-2', 'academia-C-4', 'academia-C-5', 'casa-A-6', 'casa-B-3', 'casa-B-5', 'casa-C-4', 'casa-C-5']
+/** Músculos trabalhados de forma secundária: cada série conta como meia. */
+export const SECUNDARIOS: Record<string, string[]> = {
+  'academia-A-1': ['Bíceps'], 'academia-A-3': ['Bíceps'], 'abcd-remada-unilateral': ['Bíceps'],
+  'abcd-agachamento-smith': ['Glúteos'], 'abcd-leg-press': ['Glúteos'],
+  'academia-A-2': ['Ombros', 'Tríceps'], 'academia-A-4': ['Tríceps'],
+  'academia-B-2': ['Glúteos'], 'abcd-sumo-halter': ['Quadríceps'],
+  'casa-A-2': ['Bíceps'], 'abcd-casa-remada-braco': ['Bíceps'], 'abcd-casa-agachamento': ['Glúteos'], 'casa-C-1': ['Glúteos'],
+  'casa-A-1': ['Ombros', 'Tríceps'], 'casa-A-3': ['Tríceps'], 'abcd-casa-sumo': ['Quadríceps'], 'casa-B-1': ['Glúteos'], 'casa-B-2': ['Glúteos'],
+}
 
 /** Refeições do plano: [id do alimento, gramas, medida] */
 export const PLANO_ALIMENTAR: Record<Exclude<Refeicao, 'extra'>, [string, number, string][]> = {

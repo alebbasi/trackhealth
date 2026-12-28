@@ -8,16 +8,16 @@ import { resolve } from 'node:path'
 import { z, ZodError } from 'zod'
 import { CARDIOS, escalar, fatorDe, gastoBase, kcalCardio } from '../shared/calculos.ts'
 import { inicioSemana, somar, valida } from '../shared/datas.ts'
-import { MUSCULOS } from '../shared/plano.ts'
-import type { Alimento, Exercicio } from '../shared/tipos.ts'
+import { LETRAS, MUSCULOS } from '../shared/plano.ts'
+import type { Alimento, Exercicio, Treino } from '../shared/tipos.ts'
 import { acesso } from './acesso.ts'
-import { argsExercicio, config, gravarConfig, SQL_EXERCICIO, TABELAS_BACKUP, todos, type Banco } from './banco.ts'
+import { argsExercicio, atualizarFicha, config, gravarConfig, SQL_EXERCICIO, TABELAS_BACKUP, todos, type Banco } from './banco.ts'
 import { IndiceAlimentos } from './busca.ts'
-import { lerConsumo, lerExercicios, lerMetas, lerPerfil, lerSessoes, montarResumo, planejar, seriesPadrao, volumesSemanais, metaDeVolume } from './dados.ts'
+import { lerConsumo, lerExercicios, lerMetas, lerPerfil, lerSessoes, montarResumo, planejar, semanasIniciais, volumesSemanais, metaDeVolume } from './dados.ts'
 import { buscarMarcas, MarcasIndisponivel } from './marcas.ts'
 
 const data = z.string().refine(valida, 'Data inválida')
-const local = z.enum(['academia', 'casa']), treino = z.enum(['A', 'B', 'C'])
+const local = z.enum(['academia', 'casa']), treino = z.enum(LETRAS as [Treino, ...Treino[]])
 const refeicao = z.enum(['cafe', 'almoco', 'lanche', 'jantar', 'extra'])
 const id = z.string().min(1).max(80).regex(/^[\w:.-]+$/)
 const texto = (n: number) => z.string().trim().max(n)
@@ -29,7 +29,7 @@ const zRegistro = z.object({
 })
 const zExercicio = z.object({
   id: id.optional(), local, treino, nome: texto(80).min(1), comoFazer: texto(500).default(''), musculo: z.enum(MUSCULOS as [string, ...string[]]),
-  tipo: z.enum(['carga', 'corporal', 'tempo']), porLado: z.boolean(), halteres: z.boolean(),
+  tipo: z.enum(['carga', 'corporal', 'tempo']), porLado: z.boolean(), halteres: z.boolean(), series: z.number().int().min(1).max(12).default(3),
   repsMin: z.number().int().min(1).max(600), repsMax: z.number().int().min(1).max(600), ordem: z.number().int().min(0).max(999).optional(),
 }).refine(e => e.repsMax >= e.repsMin, 'O máximo de repetições precisa ser maior ou igual ao mínimo.')
 const zCardio = z.object({ id, data, tipo: z.enum(CARDIOS.map(c => c.id) as [string, ...string[]]), minutos: z.number().int().min(1).max(600), intensidade: z.enum(['leve', 'moderada', 'alta']) })
@@ -165,8 +165,8 @@ export async function criarApp(db: Banco, opcoes: { fetch?: typeof fetch; log?: 
   /* ---------- treinos ---------- */
   app.get('/api/treinos', async q => {
     const b = z.object({ local, semana: data }).parse(q.query), sem = inicioSemana(b.semana), fim = somar(sem, 6)
-    const [exercicios, todasSessoes, planejados, nSeries, metasEm, vol, passadas] = await Promise.all([
-      lerExercicios(db, b.local), lerSessoes(db, sem, fim), planejar(db, sem), seriesPadrao(db, sem), lerMetas(db), volumesSemanais(db),
+    const [exercicios, todasSessoes, planejados, inicio, metasEm, vol, passadas] = await Promise.all([
+      lerExercicios(db, b.local), lerSessoes(db, sem, fim), planejar(db, sem), semanasIniciais(db, sem), lerMetas(db), volumesSemanais(db),
       lerSessoes(db, somar(sem, -180), somar(sem, -1), b.local),
     ])
     // último desempenho concluído de cada exercício antes desta semana
@@ -174,7 +174,7 @@ export async function criarApp(db: Banco, opcoes: { fetch?: typeof fetch; log?: 
     for (const s of passadas) for (const r of s.registros) if (r.feito && r.series.length) ultimas[r.exercicioId] = { data: s.data, series: r.series }
     const outras = todasSessoes.filter(s => s.local !== b.local && s.registros.some(r => r.feito)).map(s => ({ data: s.data, local: s.local, treino: s.treino }))
     return {
-      semana: sem, exercicios, sessoes: todasSessoes.filter(s => s.local === b.local), outras, planejados, seriesPadrao: nSeries, ultimas,
+      semana: sem, exercicios, sessoes: todasSessoes.filter(s => s.local === b.local), outras, planejados, semanasIniciais: inicio, ultimas,
       metaVolume: metaDeVolume(vol, sem, metasEm(fim).volumeKg).meta,
     }
   })
@@ -238,7 +238,7 @@ export async function criarApp(db: Banco, opcoes: { fetch?: typeof fetch; log?: 
   })
   app.put('/api/ajustes', async q => {
     const dia = z.number().int().min(0).max(6)
-    const b = z.object({ hoje: data, perfil: zPerfil, metas: zMetas, dias: z.object({ A: dia, B: dia, C: dia }) }).parse(q.body), p = b.perfil
+    const b = z.object({ hoje: data, perfil: zPerfil, metas: zMetas, dias: z.object({ A: dia, B: dia, C: dia, D: dia }) }).parse(q.body), p = b.perfil
     const m = { ...b.metas, pesoKg: p.pesoKg, baseKcal: gastoBase(p) }
     await db.batch([
       { sql: 'UPDATE perfil SET nome=?, idade=?, altura_cm=?, peso_kg=?, fator=? WHERE id=1', args: [p.nome, p.idade, p.alturaCm, p.pesoKg, p.fator] },
@@ -262,11 +262,12 @@ export async function criarApp(db: Banco, opcoes: { fetch?: typeof fetch; log?: 
     for (const n of TABELAS_BACKUP) {
       const colunas = (await todos<{ name: string }>(db, `PRAGMA table_info(${n})`)).map(c => c.name)
       comandos.push({ sql: `DELETE FROM ${n}`, args: [] })
-      for (const l of p.data.tabelas[n]) comandos.push({ sql: `INSERT INTO ${n} (${colunas.join(',')}) VALUES (${colunas.map(() => '?').join(',')})`, args: colunas.map(c => l[c] ?? null) })
+      for (const l of p.data.tabelas[n]) comandos.push({ sql: `INSERT INTO ${n} (${colunas.join(',')}) VALUES (${colunas.map(() => '?').join(',')})`, args: colunas.map(c => l[c] ?? (c === 'series' ? 3 : null)) })
     }
     comandos.push({ sql: `UPDATE config SET valor=? WHERE chave='dias_treino'`, args: [p.data.dias_treino] })
     JSON.parse(p.data.dias_treino)
     await db.batch(comandos, 'write') // tudo ou nada
+    await atualizarFicha(db) // o backup pode ser da ficha antiga
     await carregarProprios(); await contar()
     return { ok: true }
   })

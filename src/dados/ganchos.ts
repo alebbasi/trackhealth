@@ -20,7 +20,7 @@ export function useHoje() {
 
 export interface DadosTreino {
   semana: string; exercicios: Exercicio[]; sessoes: Sessao[]; outras: { data: string; local: Local; treino: Treino }[]
-  planejados: Record<Treino, string>; seriesPadrao: number; ultimas: Record<string, { data: string; series: Serie[] }>; metaVolume: number | null
+  planejados: Record<Treino, string>; semanasIniciais: boolean; ultimas: Record<string, { data: string; series: Serie[] }>; metaVolume: number | null
 }
 export interface DadosConsumo { itens: Consumo[]; metas: Metas }
 export interface DadosCardio { itens: Cardio[]; metas: Metas }

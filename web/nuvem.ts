@@ -1,6 +1,6 @@
 import initSqlJs from 'sql.js/dist/sql-asm-memory-growth.js'
 import type { Database } from 'sql.js'
-import { abrirBanco, todos, type Banco } from '../server/banco'
+import { abrirBanco, atualizarFicha, todos, type Banco } from '../server/banco'
 import { criarApp } from '../server/app'
 import { criarCliente, usarCliente } from './trocas/libsql'
 import { carregarAlimentos } from './trocas/node'
@@ -40,7 +40,7 @@ async function aplicar(id: string, d: Doc | null) {
   for (const t of tabelas) {
     c.push(dia ? { sql: `DELETE FROM ${t} WHERE data=?`, args: [dia] } : `DELETE FROM ${t}`)
     const colunas = (await todos<{ name: string }>(banco, `PRAGMA table_info(${t})`)).map(x => x.name)
-    for (const l of d?.[t] ?? []) c.push({ sql: `INSERT OR REPLACE INTO ${t} (${colunas.join()}) VALUES (${colunas.map(() => '?').join()})`, args: colunas.map(k => l[k] ?? null) })
+    for (const l of d?.[t] ?? []) c.push({ sql: `INSERT OR REPLACE INTO ${t} (${colunas.join()}) VALUES (${colunas.map(() => '?').join()})`, args: colunas.map(k => l[k] ?? (t === 'exercicios' && k === 'series' ? 3 : null)) })
   }
   await banco.batch(c, 'write')
 }
@@ -78,7 +78,7 @@ const receber = (snap: any) => emOrdem(async () => {
     await aplicar(x.id, d); salvo.set(x.id, c); mudou = true
   }
   if (!snap.metadata.fromCache) for (const id of [...salvo.keys()]) if (id.startsWith('dia-') && !vistos.has(id)) { await aplicar(id, null); salvo.delete(id); mudou = true }
-  if (mudou) app = await criarApp(banco)
+  if (mudou) { await atualizarFicha(banco); app = await criarApp(banco) } // o que está guardado pode ser da ficha antiga
   return mudou
 })
 

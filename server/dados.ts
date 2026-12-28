@@ -1,7 +1,7 @@
-import { dividir, kcalForca, somarMacros, volumePorMusculo, volumeRegistro } from '../shared/calculos.ts'
+import { dividir, kcalForca, somarMacros, seriesPorMusculo, seriesPrevistas, volumePorMusculo, volumeRegistro } from '../shared/calculos.ts'
 import { diferenca, inicioSemana, semanaDe, somar } from '../shared/datas.ts'
 import { gerarDicas } from '../shared/dicas.ts'
-import { METAS_PLANO } from '../shared/plano.ts'
+import { DIAS_PADRAO, LETRAS, METAS_PLANO } from '../shared/plano.ts'
 import type { Consumo, DiaResumo, Exercicio, Local, Metas, Perfil, Registro, Resumo, ResumoAno, Sessao, TopAlimento, Treino } from '../shared/tipos.ts'
 import { config, todos, type Banco } from './banco.ts'
 import type { IndiceAlimentos } from './busca.ts'
@@ -19,7 +19,7 @@ export async function lerExercicios(db: Banco, local?: Local): Promise<Exercicio
   const l = await todos<any>(db, `SELECT * FROM exercicios WHERE ativo=1 ${local ? 'AND local=?' : ''} ORDER BY local, treino, ordem, id`, local ? [local] : [])
   return l.map(e => ({
     id: e.id, local: e.local, treino: e.treino, nome: e.nome, comoFazer: e.como_fazer, musculo: e.musculo, tipo: e.tipo,
-    porLado: !!e.por_lado, halteres: !!e.halteres, repsMin: e.reps_min, repsMax: e.reps_max, ordem: e.ordem,
+    porLado: !!e.por_lado, halteres: !!e.halteres, repsMin: e.reps_min, repsMax: e.reps_max, series: e.series, ordem: e.ordem,
   }))
 }
 export async function lerSessoes(db: Banco, de: string, ate: string, local?: Local): Promise<Sessao[]> {
@@ -49,10 +49,10 @@ export async function lerSessoes(db: Banco, de: string, ate: string, local?: Loc
 
 /** Dia previsto de cada treino na semana: o que foi feito manda; senão, a agenda da semana; senão, o padrão. */
 export async function planejar(db: Banco, semana: string): Promise<Record<Treino, string>> {
-  const padrao = JSON.parse((await config(db, 'dias_treino')) ?? '{"A":0,"B":2,"C":4}')
+  const padrao = { ...DIAS_PADRAO, ...JSON.parse((await config(db, 'dias_treino')) ?? '{}') }
   const ag = await todos<{ treino: Treino; data: string }>(db, 'SELECT treino, data FROM agenda WHERE semana=?', [semana])
   const r = {} as Record<Treino, string>
-  for (const t of ['A', 'B', 'C'] as Treino[]) r[t] = ag.find(x => x.treino === t)?.data ?? somar(semana, padrao[t])
+  for (const t of LETRAS) r[t] = ag.find(x => x.treino === t)?.data ?? somar(semana, padrao[t])
   return r
 }
 
@@ -74,10 +74,10 @@ export function metaDeVolume(vol: Map<string, number>, semana: string, manual: n
   const u = antes.slice(-4)
   return { meta: Math.round(u.reduce((a, b) => a + b, 0) / u.length * 1.05), referencia: 2 }
 }
-/** Séries por exercício: 2 nas semanas 1 e 2 do plano, 3 dali em diante. */
-export async function seriesPadrao(db: Banco, semana: string) {
+/** Semanas 1 e 2 do plano, contadas do primeiro treino: 2 séries em cada exercício. */
+export async function semanasIniciais(db: Banco, semana: string) {
   const p = (await todos<{ d: string | null }>(db, 'SELECT MIN(data) AS d FROM registros WHERE feito=1'))[0]?.d
-  return !p || diferenca(semana, inicioSemana(p)) < 14 ? 2 : 3
+  return !p || diferenca(semana, inicioSemana(p)) < 14
 }
 
 export function resumirAno(datas: string[], hoje: string, meta: number): ResumoAno {
@@ -102,14 +102,14 @@ export const lerConsumo = (db: Banco, de: string, ate: string) =>
 
 export async function montarResumo(db: Banco, indice: IndiceAlimentos, semana: string, hoje: string): Promise<Resumo> {
   const datas = semanaDe(semana), fim = datas[6]
-  const [metasEm, consumo, agua, sessoes, cardios, exercicios, vol, treinados, perfil, planejados] = await Promise.all([
+  const [metasEm, consumo, agua, sessoes, cardios, exercicios, vol, treinados, perfil, planejados, inicio] = await Promise.all([
     lerMetas(db), lerConsumo(db, semana, fim),
     todos<{ data: string; ml: number }>(db, 'SELECT * FROM agua WHERE data BETWEEN ? AND ?', [semana, fim]),
     lerSessoes(db, semana, fim),
     todos<{ data: string; kcal: number; minutos: number }>(db, 'SELECT data, kcal, minutos FROM cardios WHERE data BETWEEN ? AND ?', [semana, fim]),
     lerExercicios(db), volumesSemanais(db),
     todos<{ data: string }>(db, 'SELECT data FROM registros WHERE feito=1 UNION SELECT data FROM cardios ORDER BY data'),
-    lerPerfil(db), planejar(db, semana),
+    lerPerfil(db), planejar(db, semana), semanasIniciais(db, semana),
   ])
   const metas = metasEm(hoje < semana ? semana : hoje > fim ? fim : hoje)
   const dias: DiaResumo[] = datas.map(data => {
@@ -140,6 +140,8 @@ export async function montarResumo(db: Banco, indice: IndiceAlimentos, semana: s
   }
   const top = [...tops.values()].sort((a, b) => b.kcal - a.kcal)
   const musculos = volumePorMusculo(sessoes.flatMap(s => s.registros))
+  const feitas = seriesPorMusculo(sessoes.flatMap(s => s.registros).filter(r => r.feito).map(r => ({ id: r.exercicioId, musculo: r.musculo, series: r.series.length })))
+  const previstas = seriesPorMusculo(exercicios.filter(e => e.local === 'academia').map(e => ({ ...e, series: seriesPrevistas(e, inicio) })))
   const mv = metaDeVolume(vol, semana, metas.volumeKg)
   // o dia de hoje só entra na média da água depois que passar, para não cobrar um dia pela metade
   const diasAgua = corridos.filter(d => d.data < hoje && (d.aguaMl > 0 || d.itens > 0))
@@ -148,6 +150,7 @@ export async function montarResumo(db: Banco, indice: IndiceAlimentos, semana: s
     mediaGasta: corridos.length ? corridos.reduce((t, d) => t + d.gasto, 0) / corridos.length : 0,
     saldoMedio: comComida.length ? comComida.reduce((t, d) => t + d.kcal - (d.gasto || metasEm(d.data).baseKcal), 0) / comComida.length : null,
     musculos, volume: musculos.reduce((t, m) => t + m.kg, 0), metaVolume: mv.meta, semanasReferencia: mv.referencia,
+    seriesMusculo: [...new Set([...previstas.keys(), ...feitas.keys()])].map(musculo => ({ musculo, feitas: feitas.get(musculo) ?? 0, meta: previstas.get(musculo) ?? 0 })),
     historicoVolume: Array.from({ length: 8 }, (_, i) => { const s = somar(semana, (i - 7) * 7); return { semana: s, kg: vol.get(s) ?? 0 } }),
     top, cardioMin: cardios.reduce((t, c) => t + c.minutos, 0),
     dicas: gerarDicas({

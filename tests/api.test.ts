@@ -4,12 +4,12 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { criarApp } from '../server/app.ts'
-import { abrirBanco, perfilInicial, todos, type Banco } from '../server/banco.ts'
+import { abrirBanco, atualizarFicha, perfilInicial, todos, type Banco } from '../server/banco.ts'
 import { IndiceAlimentos } from '../server/busca.ts'
 import { metaDeVolume, resumirAno } from '../server/dados.ts'
-import { escalar, gastoBase, kcalCardio, somarMacros, volumePorMusculo } from '../shared/calculos.ts'
+import { escalar, gastoBase, kcalCardio, seriesPorMusculo, somarMacros, volumePorMusculo } from '../shared/calculos.ts'
 import { inicioSemana, somar } from '../shared/datas.ts'
-import { PERFIL_PLANO, PLANO_ALIMENTAR, REFEICOES } from '../shared/plano.ts'
+import { EXERCICIOS, PERFIL_PLANO, PLANO_ALIMENTAR, REFEICOES } from '../shared/plano.ts'
 
 let app: FastifyInstance, cookie = '', db: Banco, pedidosOff = 0, offCai = false, cheio = 0
 const produto = { code: '7891000100103', product_name: 'Barra de Cereal', brands: 'Marca X', serving_quantity: 22, nutriments: { 'energy-kcal_100g': 400, proteins_100g: 5, carbohydrates_100g: 70, fat_100g: 10, fiber_100g: 4 } }
@@ -126,7 +126,7 @@ describe('semana completa', () => {
     await reg(SEG, 'academia-A-4', 5)
     const r = (await api('GET', `/api/resumo?semana=${SEG}&hoje=${SEG}`)).corpo
     expect(r.volume).toBe(800); expect(r.dias[0].treinou).toBe(true); expect(r.ano.dias).toBe(1)
-    expect(r.dias[0].gastoTreino).toBe(33)
+    expect(r.dias[0].gastoTreino).toBe(47)
   })
   it('academia, casa e cardio no mesmo dia contam 1; cardio sozinho conta', async () => {
     await api('PUT', '/api/treinos/registro', { data: SEG, local: 'casa', treino: 'A', exercicioId: 'casa-A-1', feito: true, series: [{ reps: 10, kg: 0, segundos: 0 }] })
@@ -143,7 +143,7 @@ describe('semana completa', () => {
     const r = (await api('GET', `/api/resumo?semana=${SEG}&hoje=${qui}`)).corpo
     expect(r.musculos.find((m: any) => m.musculo === 'Costas').kg).toBe(600)
     const prox = (await api('GET', `/api/treinos?local=academia&semana=${somar(SEG, 14)}`)).corpo
-    expect(prox.seriesPadrao).toBe(3); expect(prox.ultimas['academia-A-1'].series[0].kg).toBe(30)
+    expect(prox.semanasIniciais).toBe(false); expect(e.semanasIniciais).toBe(true); expect(prox.ultimas['academia-A-1'].series[0].kg).toBe(30)
   })
   it('excesso de gordura gera dica com troca calculada', async () => {
     const it = (id: string, alimentoId: string, gramas: number) => ({ id, data: SEG, refeicao: 'almoco', alimentoId, gramas })
@@ -169,5 +169,47 @@ describe('semana completa', () => {
     expect((await todos(db, 'SELECT * FROM consumo')).length).toBe(4)
     expect((await api('POST', '/api/backup', b)).status).toBe(200)
     expect((await api('GET', '/api/backup')).corpo).toEqual(b)
+  })
+})
+
+describe('ficha ABCD', () => {
+  it('as séries por músculo batem com a tabela da ficha', () => {
+    const m = seriesPorMusculo(EXERCICIOS.filter(e => e.local === 'academia'))
+    expect(Object.fromEntries(m)).toMatchObject({ Costas: 11, Bíceps: 11.5, Peito: 7, Ombros: 9, Tríceps: 9.5, Quadríceps: 12.5, 'Posterior de coxa': 8, Glúteos: 13, Panturrilhas: 6 })
+    expect(new Set(EXERCICIOS.map(e => e.id)).size).toBe(EXERCICIOS.length)
+  })
+  it('o resumo conta séries feitas e previstas', async () => {
+    const r = (await api('GET', `/api/resumo?semana=${SEG}&hoje=${SEG}`)).corpo
+    expect(r.seriesMusculo.find((x: any) => x.musculo === 'Costas')).toEqual({ musculo: 'Costas', feitas: 2, meta: 4 }) // a puxada virou Bíceps em um teste anterior
+    expect(r.planejados.D).toBe(somar(SEG, 4))
+  })
+  it('banco da ficha antiga é atualizado uma vez, sem perder histórico nem escolhas', async () => {
+    const b = await abrirBanco('file:' + join(mkdtempSync(join(tmpdir(), 'th-')), 'a.db'))
+    const q = (sql: string, args: any[] = []) => b.execute({ sql, args })
+    await q("DELETE FROM exercicios WHERE id LIKE 'abcd-%'")
+    await q("INSERT INTO exercicios (id,local,treino,nome,como_fazer,musculo,tipo,por_lado,halteres,reps_min,reps_max,ordem) VALUES ('academia-B-1','academia','B','Mesa flexora','','Posterior de coxa','carga',0,0,10,12,0), ('ex-meu','academia','B','Meu exercício','','Lombar','carga',0,0,10,12,9)")
+    await q("UPDATE exercicios SET treino='A' WHERE id='academia-A-2'")
+    await q('UPDATE config SET valor=? WHERE chave=?', ['{"A":0,"B":2,"C":4}', 'dias_treino'])
+    await q(`UPDATE metas SET dados=json_set(dados,'$.cardioMin',60)`)
+    await q("INSERT INTO registros VALUES ('2026-12-27','academia','A','academia-A-2','Supino na máquina','Peito','carga',1,1,1)")
+    await atualizarFicha(b)
+    const ativos = await todos<any>(b, 'SELECT id, treino, series FROM exercicios WHERE ativo=1')
+    expect(ativos.map(x => x.id).sort()).toEqual([...EXERCICIOS.map(e => e.id), 'ex-meu'].sort())
+    expect(ativos.find(x => x.id === 'academia-A-2')).toMatchObject({ treino: 'C', series: 4 })
+    expect((await todos<any>(b, 'SELECT treino FROM registros'))[0].treino).toBe('A')
+    expect((await todos<any>(b, "SELECT valor FROM config WHERE chave='dias_treino'"))[0].valor).toBe('{"A":0,"B":1,"C":3,"D":4}')
+    const cardio = async () => JSON.parse((await todos<any>(b, 'SELECT dados FROM metas'))[0].dados).cardioMin
+    expect(await cardio()).toBe(80)
+    await q(`UPDATE metas SET dados=json_set(dados,'$.cardioMin',60)`); await q("UPDATE exercicios SET ativo=0 WHERE id='abcd-peck-deck'")
+    await atualizarFicha(b)
+    expect(await cardio()).toBe(60); expect((await todos<any>(b, "SELECT ativo FROM exercicios WHERE id='abcd-peck-deck'"))[0].ativo).toBe(0)
+  })
+  it('backup da ficha antiga é restaurado já na ABCD', async () => {
+    const b = (await api('GET', '/api/backup')).corpo
+    b.dias_treino = '{"A":0,"B":3,"C":5}'
+    b.tabelas.exercicios = b.tabelas.exercicios.filter((e: any) => !e.id.startsWith('abcd-')).map(({ series, ...e }: any) => e)
+    expect((await api('POST', '/api/backup', b)).status).toBe(200)
+    expect((await api('GET', `/api/treinos?local=academia&semana=${SEG}`)).corpo.exercicios.filter((e: any) => e.treino === 'D')).toHaveLength(5)
+    expect((await api('GET', '/api/ajustes?hoje=' + SEG)).corpo.dias).toEqual({ A: 0, B: 3, C: 5, D: 4 })
   })
 })

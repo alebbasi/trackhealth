@@ -1,9 +1,9 @@
 import { Check, Copy, History, House, Dumbbell, Minus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { fatorDe, fmt, volumePorMusculo, volumeSeries } from '@shared/calculos'
+import { fatorDe, fmt, seriesPrevistas, volumePorMusculo, volumeSeries } from '@shared/calculos'
 import { curta, DIAS, diaSemana, inicioSemana, semanaDe } from '@shared/datas'
-import { MUSCULOS, TREINOS } from '@shared/plano'
+import { LETRAS, MUSCULOS, TREINOS } from '@shared/plano'
 import type { Exercicio, Local, Registro, Serie, TipoExercicio, Treino as T } from '@shared/tipos'
 import { agir } from '../dados/api'
 import { salvarRegistro, useDia, useTreinos, type DadosTreino } from '../dados/ganchos'
@@ -13,7 +13,6 @@ import { ArteAcademia, ArteCasa } from '../ui/ilustracoes'
 import { Topo } from '../ui/topo'
 import { descreverVolume } from './Inicio'
 
-const LETRAS: T[] = ['A', 'B', 'C']
 const comecou = (d: DadosTreino, t: T) => d.sessoes.filter(s => s.treino === t && s.registros.some(r => r.feito))
 
 export default function Treino({ local }: { local: Local }) {
@@ -28,7 +27,7 @@ export default function Treino({ local }: { local: Local }) {
   const d = q.data
   const dataDe = (t: T) => comecou(d, t).at(-1)?.data ?? d.sessoes.filter(s => s.treino === t).at(-1)?.data ?? d.planejados[t]
   const pendente = (t: T) => !comecou(d, t).length && !d.outras.some(o => o.treino === t) // feito em casa também cumpre o treino, e vice-versa
-  const doDia = (x: string) => [...new Set([...comecou(d, 'A'), ...comecou(d, 'B'), ...comecou(d, 'C')].filter(s => s.data === x).map(s => s.treino).concat(LETRAS.filter(t => pendente(t) && dataDe(t) === x)))]
+  const doDia = (x: string) => [...new Set(LETRAS.flatMap(t => comecou(d, t)).filter(s => s.data === x).map(s => s.treino).concat(LETRAS.filter(t => pendente(t) && dataDe(t) === x)))]
   // sem escolha: treino do dia, senão o próximo pendente
   const sugerido = pedido ?? doDia(dia)[0] ?? LETRAS.filter(pendente).sort((a, b) => (dataDe(a) < dataDe(b) ? -1 : 1))[0] ?? 'A'
   const atual = esc?.semana === semana ? esc : { semana, treino: sugerido as T | null, data: dataDe(sugerido) }
@@ -46,7 +45,7 @@ export default function Treino({ local }: { local: Local }) {
       {topo}
       <div className="mb-2 flex items-center justify-between"><NavegaSemana /></div>
       <FaixaDias escolhido={data} escolher={x => { const t = doDia(x)[0] ?? null; ir(t, x) }} marca={x => { const ts = doDia(x); return ts.map(t => { const ok = comecou(d, t).some(s => s.data === x); return <span key={t} className={`grid h-5 min-w-5 place-items-center rounded-full px-1 font-bold ${ok ? 'bg-ok-fundo text-ok' : x === data ? 'bg-white/25' : 'bg-lilas-fundo text-lilas-escuro'}`}>{ok ? <span className="flex items-center gap-0.5">{t}<Check size={11} strokeWidth={4} aria-label="feito" /></span> : t}</span> }) }} />
-      <div className="my-4 grid grid-cols-3 gap-2 sm:gap-3">{LETRAS.map(t => {
+      <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">{LETRAS.map(t => {
         const on = t === treino, s = d.sessoes.find(x => x.treino === t && x.data === dataDe(t)), n = s?.registros.filter(r => r.feito).length ?? 0, tot = d.exercicios.filter(e => e.treino === t).length
         return <button key={t} type="button" aria-pressed={on} onClick={() => ir(t, dataDe(t))} className={`min-w-0 rounded-3xl p-3 text-left transition-colors sm:p-4 ${on ? 'bg-lilas text-white' : 'bg-white ring-1 ring-linha hover:ring-lilas-claro'}`}>
           <span className="flex items-center justify-between"><span className="text-2xl font-extrabold">{t}</span><span className="text-sm font-semibold">{n}/{tot}</span></span>
@@ -62,7 +61,7 @@ export default function Treino({ local }: { local: Local }) {
             </div>
             {outra && <p className="mb-3 rounded-2xl bg-ok-fundo px-4 py-3 text-sm font-medium text-ok">Você já fez o treino {treino} {outra.local === 'casa' ? 'em casa' : 'na academia'} em {curta(outra.data)}.</p>}
             {futuro && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-lilas-fundo px-4 py-3 text-sm font-medium"><span>Este treino está marcado para {DIAS[diaSemana(data)].toLowerCase()}.</span>{semana === inicioSemana(hoje) && <Botao pequeno onClick={() => mover(hoje)}>Fazer hoje</Botao>}</div>}
-            <ul className="grid gap-3">{exs.map(e => <LinhaExercicio key={`${e.id}|${data}`} e={e} reg={regs.find(r => r.exercicioId === e.id)} ultima={d.ultimas[e.id]} nSeries={d.seriesPadrao} travado={futuro} editando={editando} editar={() => setForm(e)} salvar={(s, f) => salvarRegistro(local, treino, data, e, s, f)} />)}</ul>
+            <ul className="grid gap-3">{exs.map(e => <LinhaExercicio key={`${e.id}|${data}`} e={e} reg={regs.find(r => r.exercicioId === e.id)} ultima={d.ultimas[e.id]} nSeries={seriesPrevistas(e, d.semanasIniciais)} travado={futuro} editando={editando} editar={() => setForm(e)} salvar={(s, f) => salvarRegistro(local, treino, data, e, s, f)} />)}</ul>
             {extras.length > 0 && <p className="mt-3 text-sm text-suave">Também feito nesta sessão, fora do plano atual: {extras.map(x => x.nome).join(', ')}.</p>}
             {editando && <Botao tom="claro" className="mt-3 w-full" onClick={() => setForm({ local, treino })}><Plus size={18} />Adicionar exercício</Botao>}
           </>}
@@ -105,7 +104,7 @@ function LinhaExercicio({ e, reg, ultima, nSeries, travado, editando, editar, sa
   return (
     <li className={`rounded-3xl p-4 transition-colors sm:p-5 ${feito ? 'bg-lilas-fundo' : 'bg-white ring-1 ring-linha'}`}>
       <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1"><h3 className="text-lg leading-tight font-bold">{e.nome}</h3><p className="mt-1 text-sm text-suave">{e.musculo}, {alvo(e)}{e.halteres && ', peso de um lado'}</p></div>
+        <div className="min-w-0 flex-1"><h3 className="text-lg leading-tight font-bold">{e.nome}</h3><p className="mt-1 text-sm text-suave">{e.musculo}, {nSeries} {nSeries === 1 ? 'série' : 'séries'} de {alvo(e)}{e.halteres && ', peso de um lado'}</p></div>
         {editando ? <Icone rotulo={`Editar ${e.nome}`} onClick={editar} className="bg-lilas-fundo"><Pencil size={18} /></Icone> :
           <button type="button" role="checkbox" aria-checked={feito} aria-label={`${e.nome} feito`} disabled={travado} onClick={() => salvar(series, !feito)} className={`grid size-12 shrink-0 place-items-center rounded-full transition-all active:scale-90 disabled:opacity-40 ${feito ? 'bg-lilas text-white' : 'bg-white text-lilas-claro ring-2 ring-lilas-claro hover:text-lilas hover:ring-lilas'}`}><Check size={24} strokeWidth={3} /></button>}
       </div>
@@ -133,7 +132,7 @@ function resumoSeries(series: Serie[], tipo: TipoExercicio) {
 }
 
 function FormExercicio({ inicial, fechar }: { inicial: Partial<Exercicio>; fechar: () => void }) {
-  const [e, setE] = useState({ nome: '', musculo: 'Glúteos', tipo: 'carga' as TipoExercicio, porLado: false, halteres: false, repsMin: 10, repsMax: 12, comoFazer: '', ...inicial }), [erro, setErro] = useState('')
+  const [e, setE] = useState({ nome: '', musculo: 'Glúteos', tipo: 'carga' as TipoExercicio, porLado: false, halteres: false, series: 3, repsMin: 10, repsMax: 12, comoFazer: '', ...inicial }), [erro, setErro] = useState('')
   const por = (x: Partial<typeof e>) => setE({ ...e, ...x })
   const fazer = async (f: () => Promise<unknown>, m: string) => { try { await f(); avisar(m); fechar() } catch (x) { setErro((x as Error).message) } }
   return (
@@ -143,6 +142,7 @@ function FormExercicio({ inicial, fechar }: { inicial: Partial<Exercicio>; fecha
         <Selecao rotulo="Músculo principal" value={e.musculo} onChange={x => por({ musculo: x.target.value })}>{MUSCULOS.map(m => <option key={m}>{m}</option>)}</Selecao>
         <Selecao rotulo="Como contar" value={e.tipo} onChange={x => por({ tipo: x.target.value as TipoExercicio })}><option value="carga">Com carga em kg</option><option value="corporal">Peso do corpo ou elástico</option><option value="tempo">Por tempo</option></Selecao>
         <div className="grid grid-cols-2 gap-3"><Campo rotulo={e.tipo === 'tempo' ? 'Segundos, de' : 'Repetições, de'}><Numero className="campo" casas={0} max={600} valor={e.repsMin} mudar={v => por({ repsMin: v })} /></Campo><Campo rotulo="até"><Numero className="campo" casas={0} max={600} valor={e.repsMax} mudar={v => por({ repsMax: v })} /></Campo></div>
+        <Campo rotulo="Séries" ajuda="Nas semanas 1 e 2 o app sugere 2."><Numero className="campo" casas={0} max={12} valor={e.series} mudar={v => por({ series: v })} /></Campo>
         {e.tipo !== 'tempo' && <>{([['porLado', 'Repetições por lado', 'O app conta os dois lados.'], ['halteres', 'Um peso em cada mão', 'Digite o peso de um; o app dobra.']] as const).map(([k, n, a]) => <label key={k} className="flex items-center gap-3 rounded-2xl bg-white p-4"><input type="checkbox" className="size-5 accent-lilas" checked={e[k]} onChange={x => por({ [k]: x.target.checked })} /><span><span className="block font-semibold">{n}</span><span className="text-sm text-suave">{a}</span></span></label>)}</>}
         <Campo rotulo="Como fazer (opcional)"><textarea className="campo !h-24 py-3" maxLength={500} value={e.comoFazer} onChange={x => por({ comoFazer: x.target.value })} /></Campo>
         {erro && <p role="alert" className="text-sm font-medium text-alerta">{erro}</p>}
