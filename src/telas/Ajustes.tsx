@@ -2,8 +2,8 @@ import { Download, LogOut, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { fmt, gastoBase } from '@shared/calculos'
 import { DIAS } from '@shared/datas'
-import { METAS_PLANO, TREINOS } from '@shared/plano'
-import type { Metas, Perfil, Treino } from '@shared/tipos'
+import { LETRAS, METAS_PLANO, TREINOS } from '@shared/plano'
+import type { Metas, Perfil } from '@shared/tipos'
 import { NO_CLAUDE } from '../dados/ambiente'
 import { agir, esquecerTudo, ler, useSincronia } from '../dados/api'
 import { useAjustes, useDia, type Ajustes as Dados } from '../dados/ganchos'
@@ -43,7 +43,7 @@ function Formulario({ d, hoje }: { d: Dados; hoje: string }) {
         <p className={`mt-3 text-sm ${Math.abs(macros - m.kcal) > m.kcal * 0.05 ? 'font-medium text-alerta' : 'text-suave'}`}>Os macros somam {fmt(macros)} kcal{Math.abs(macros - m.kcal) > m.kcal * 0.05 ? ', diferente da meta de calorias.' : '.'}</p>
       </Cartao>
       <Cartao titulo="Metas de treino"><div className="grid grid-cols-2 gap-4">{num('diasAno', 'Dias no ano', 0, 366)}{num('cardioMin', 'Cardio por semana (min)', 0, 2000)}<div className="col-span-2"><Campo rotulo="Volume por semana (kg)" ajuda="Em branco, o app usa a média das últimas 4 semanas + 5%."><Numero className="campo" casas={0} max={500000} vazio="Automático" valor={m.volumeKg} mudar={v => setM({ ...m, volumeKg: v || null })} /></Campo></div>
-        {(['A', 'B', 'C'] as Treino[]).map(t => <Selecao key={t} className="col-span-2" rotulo={`Treino ${t}: ${TREINOS[t]}`} value={dias[t]} onChange={e => setDias({ ...dias, [t]: +e.target.value })}>{DIAS.map((x, i) => <option key={x} value={i}>{x}</option>)}</Selecao>)}</div></Cartao>
+        {LETRAS.map(t => <Selecao key={t} className="col-span-2" rotulo={`Treino ${t}: ${TREINOS[t]}`} value={dias[t]} onChange={e => setDias({ ...dias, [t]: +e.target.value })}>{DIAS.map((x, i) => <option key={x} value={i}>{x}</option>)}</Selecao>)}</div></Cartao>
       <Cartao titulo="Sobre você" apoio="Usado para estimar as calorias gastas"><div className="grid grid-cols-2 gap-4"><div className="col-span-2"><Campo rotulo="Seu nome (opcional)"><input className="campo" maxLength={40} value={p.nome} onChange={e => setP({ ...p, nome: e.target.value })} /></Campo></div>
         <Campo rotulo="Idade"><Numero className="campo" casas={0} max={110} valor={p.idade} mudar={v => setP({ ...p, idade: v })} /></Campo><Campo rotulo="Altura (cm)"><Numero className="campo" casas={0} max={230} valor={p.alturaCm} mudar={v => setP({ ...p, alturaCm: v })} /></Campo><Campo rotulo="Peso (kg)"><Numero className="campo" max={350} valor={p.pesoKg} mudar={v => setP({ ...p, pesoKg: v })} /></Campo>
         <Selecao className="col-span-2" rotulo="Seu dia fora do treino" value={p.fator} onChange={e => setP({ ...p, fator: +e.target.value })}>{FATORES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</Selecao></div>

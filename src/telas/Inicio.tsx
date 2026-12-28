@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom'
 import { Bar, CartesianGrid, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fmt, litros, NOMES } from '@shared/calculos'
 import { curta, DIAS, DIAS3, inicioSemana, MESES } from '@shared/datas'
-import { TREINOS } from '@shared/plano'
-import type { Dica, Macros, Resumo, Treino } from '@shared/tipos'
+import { LETRAS, TREINOS } from '@shared/plano'
+import type { Dica, Macros, Resumo } from '@shared/tipos'
 import { salvarAgua, useDia, useResumo } from '../dados/ganchos'
 import { Anel, Botao, Carregando, Cartao, FaixaDias, Icone, Medidor, NavegaSemana, Pilulas, Tabela } from '../ui/base'
 import { ArteInicio } from '../ui/ilustracoes'
@@ -28,7 +28,7 @@ function Abertura({ r }: { r: Resumo }) {
   const { hoje, dia } = useDia(), h = new Date().getHours()
   const feitos = new Set(r.dias.flatMap(d => d.atividades.filter(a => a.startsWith('Treino')).map(a => a[7])))
   const esta = inicioSemana(dia) === inicioSemana(hoje)
-  const prox = (['A', 'B', 'C'] as Treino[]).filter(t => !feitos.has(t)).sort((a, b) => (r.planejados[a] < r.planejados[b] ? -1 : 1))[0]
+  const prox = LETRAS.filter(t => !feitos.has(t)).sort((a, b) => (r.planejados[a] < r.planejados[b] ? -1 : 1))[0]
   const doDia = prox && r.planejados[prox] <= hoje
   return (
     <section className="relative overflow-hidden rounded-[1.75rem] bg-linear-100 from-lilas-escuro from-20% via-lilas via-70% to-[#a88aef] p-5 text-white sm:p-7 lg:col-span-8">
@@ -36,7 +36,7 @@ function Abertura({ r }: { r: Resumo }) {
       <div className="mt-2 mb-5 flex items-end justify-between gap-2">
         <div className="relative z-10 min-w-0">
           <p className="text-3xl leading-tight font-extrabold sm:text-4xl">{h < 5 || h >= 18 ? 'Boa noite' : h < 12 ? 'Bom dia' : 'Boa tarde'}{r.nome && `, ${r.nome}`}</p>
-          <p className="mt-2 max-w-sm">{feitos.size} de 3 treinos do plano {esta ? 'nesta semana' : 'na semana'}{esta && prox ? `. ${doDia ? 'O próximo é' : `${DIAS[r.dias.findIndex(d => d.data === r.planejados[prox])]} é dia do`} ${doDia ? 'o ' : ''}${prox}, ${TREINOS[prox].toLowerCase()}.` : '.'}</p>
+          <p className="mt-2 max-w-sm">{feitos.size} de {LETRAS.length} treinos do plano {esta ? 'nesta semana' : 'na semana'}{esta && prox ? `. ${doDia ? 'O próximo é' : `${DIAS[r.dias.findIndex(d => d.data === r.planejados[prox])]} é dia do`} ${doDia ? 'o ' : ''}${prox}, ${TREINOS[prox].toLowerCase()}.` : '.'}</p>
           {esta && prox && <Link to="/academia" state={{ treino: prox }} className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 font-bold text-lilas-escuro hover:bg-lilas-fundo">Abrir treino {prox}<ArrowRight size={18} /></Link>}
         </div>
         <ArteInicio className="-mr-2 hidden h-40 shrink-0 min-[430px]:block sm:h-44" />
@@ -237,8 +237,11 @@ function Volume({ r }: { r: Resumo }) {
             {r.metaVolume && <ReferenceLine y={r.metaVolume} stroke="#6b6780" strokeWidth={1.5} strokeDasharray="6 4" />}</ComposedChart></ResponsiveContainer></div>
           <Tabela colunas={['Semana de', 'Volume (kg)']} linhas={dados.map(d => [d.sem, fmt(d.Volume)])} /></div>
       </div>
+      <h3 className="mt-6 mb-1 text-sm font-semibold">Séries por músculo na semana</h3><p className="mb-3 text-sm text-suave">Séries feitas e previstas na ficha. Músculo secundário conta meia série.</p>
+      <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{r.seriesMusculo.map(m => <li key={m.musculo}><div className="mb-1 flex justify-between gap-2 text-sm"><span>{m.musculo}</span><b className="shrink-0">{num1(m.feitas)}{m.meta > 0 && ` de ${num1(m.meta)}`}</b></div><Medidor valor={m.feitas} meta={m.meta || m.feitas} altura={8} limite={99} rotulo={`${m.musculo}: ${num1(m.feitas)} de ${num1(m.meta)} séries`} /></li>)}</ul>
     </Cartao>
   )
 }
+const num1 = (n: number) => fmt(n, n % 1 ? 1 : 0)
 export const descreverVolume = (m: { kg: number; reps: number; segundos: number }) =>
   [m.kg > 0 && `${fmt(m.kg)} kg`, m.reps > 0 && `${m.reps} reps`, m.segundos > 0 && `${m.segundos} s`].filter(Boolean).join(' + ') || '0 kg'

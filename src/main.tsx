@@ -12,7 +12,7 @@ const persister = createSyncStoragePersister({ storage: localStorage, key: 'th.c
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider client={cliente} persistOptions={{
-      persister, maxAge: 7 * 86_400_000, buster: 'v1',
+      persister, maxAge: 7 * 86_400_000, buster: 'v2',
       dehydrateOptions: { shouldDehydrateQuery: q => q.state.status === 'success' && !['busca', 'marcas', 'acesso'].includes(q.queryKey[0] as string) },
     }}>
       <BrowserRouter><App /></BrowserRouter>
